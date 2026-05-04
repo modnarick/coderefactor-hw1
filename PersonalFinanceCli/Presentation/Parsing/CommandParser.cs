@@ -191,14 +191,14 @@ public sealed class CommandParser
         return (cardId, date, note);
     }
 
-    public static int? ResolveCardFromArgs(string raw)
+    public static int? ResolveCardFromArgs(string rawstring)
     {
-        if (int.TryParse(raw, out var numericId))
+        if (int.TryParse(rawstring, out var numericId))
         {
             return numericId;
         }
 
-        if (Regex.IsMatch(raw, "^[0-9a-fA-F-]{36}$") && Guid.TryParse(raw, out var parsedGuid))
+        if (Regex.IsMatch(rawstring, "^[0-9a-fA-F-]{36}$") && Guid.TryParse(rawstring, out var parsedGuid))
         {
             var tail = parsedGuid.ToString("N")[20..];
             if (int.TryParse(tail, out var fromGuid))
