@@ -21,7 +21,7 @@ public sealed class JsonLimitRepository : ILimitRepository
     public DailyLimit Upsert(DateOnly date, decimal amount, Currency currency)
     {
         var data = _store.Load();
-        var existing = data.DailyLimits.FirstOrDefault(x => x.Date == date);
+        var existing = data.DailyLimits.FirstOrDefault(data => data.Date == date);
         if (existing is null)
         {
             existing = new DailyLimit
