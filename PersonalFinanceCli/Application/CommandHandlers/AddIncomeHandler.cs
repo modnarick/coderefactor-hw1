@@ -14,6 +14,11 @@ public sealed class AddIncomeHandler
 
     public Transaction Handle(decimal amount, string category, int? cardId, DateOnly? date, string? note)
     {
-        return _addTransactionHandler.Handle(TransactionType.Income, amount, category, cardId, date, note);
+        return _addTransactionHandler.Handle(TransactionType.Income,
+            amount,
+            category,
+            cardId,
+            date,
+            note);
     }
 }
