@@ -52,10 +52,10 @@ public sealed class JsonDataStore
 
     public void Save(DataFile data)
     {
-        var dir = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrWhiteSpace(dir))
+        var directory = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrWhiteSpace(directory))
         {
-            Directory.CreateDirectory(dir);
+            Directory.CreateDirectory(directory);
         }
 
         var json = JsonSerializer.Serialize(data, _options);
