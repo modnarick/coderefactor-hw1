@@ -35,7 +35,6 @@ public static class Program
         var reportPrinter = new ReportPrinter(console.Out, cardRepository, transactionRepository, limitRepository);
 
         var ui = new ConsoleUi(
-            var ui = new ConsoleUi(
             parser,
             addCardHandler,
             setDefaultCardHandler,
