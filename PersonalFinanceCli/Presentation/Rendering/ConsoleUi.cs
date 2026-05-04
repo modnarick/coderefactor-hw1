@@ -35,8 +35,8 @@ public sealed class ConsoleUi
     private bool _onboardingChecked;
 
     public ConsoleUi(
+
         CommandParser parser,
-        ReportPrinter reportPrinter,
 
         AddCardHandler addCardHandler,
         SetDefaultCardHandler setDefaultCardHandler,
@@ -45,29 +45,35 @@ public sealed class ConsoleUi
         AddExpenseHandler addExpenseHandler,
         SetDailyLimitHandler setDailyLimitHandler,
 
+        DailyReportService dailyReportService,
+        ReportPrinter reportPrinter,
+
         ICardRepository cardRepository,
         ILimitRepository limitRepository,
         IOnboardingStateRepository onboardingStateRepository,
         IClock clock,
         IConsole console,
 
-        DailyReportService dailyReportService,
         CushionService cushionService)
     {
         _parser = parser;
+
         _addCardHandler = addCardHandler;
         _setDefaultCardHandler = setDefaultCardHandler;
         _addTransactionHandler = addTransactionHandler;
         _addIncomeHandler = addIncomeHandler;
         _addExpenseHandler = addExpenseHandler;
         _setDailyLimitHandler = setDailyLimitHandler;
+
         _dailyReportService = dailyReportService;
         _reportPrinter = reportPrinter;
+
         _cardRepository = cardRepository;
         _limitRepository = limitRepository;
         _onboardingStateRepository = onboardingStateRepository;
         _clock = clock;
         _console = console;
+
         _cushionService = cushionService;
         _wizardOptionCollector = new WizardOptionCollector();
     }

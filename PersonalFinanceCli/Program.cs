@@ -35,25 +35,22 @@ public static class Program
         var reportPrinter = new ReportPrinter(console.Out, cardRepository, transactionRepository, limitRepository);
 
         var ui = new ConsoleUi(
+            var ui = new ConsoleUi(
             parser,
-            reportPrinter,
-
             addCardHandler,
             setDefaultCardHandler,
             addTransactionHandler,
             addIncomeHandler,
             addExpenseHandler,
             setDailyLimitHandler,
-
+            dailyReportService,
+            reportPrinter,
             cardRepository,
             limitRepository,
             onboardingStateRepository,
             clock,
             console,
-
-            dailyReportService,
-            cushionService
-            );
+            cushionService);
 
         if (args.Length > 0)
         {
