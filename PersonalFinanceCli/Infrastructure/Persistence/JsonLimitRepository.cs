@@ -15,7 +15,7 @@ public sealed class JsonLimitRepository : ILimitRepository
 
     public DailyLimit? GetByDate(DateOnly date)
     {
-        return _store.Load().DailyLimits.FirstOrDefault(x => x.Date == date);
+        return _store.Load().DailyLimits.FirstOrDefault(data => data.Date == date);
     }
 
     public DailyLimit Upsert(DateOnly date, decimal amount, Currency currency)
@@ -26,7 +26,7 @@ public sealed class JsonLimitRepository : ILimitRepository
         {
             existing = new DailyLimit
             {
-                Id = data.DailyLimits.Count == 0 ? 1 : data.DailyLimits.Max(x => x.Id) + 1,
+                Id = data.DailyLimits.Count == 0 ? 1 : data.DailyLimits.Max(data => data.Id) + 1,
                 Date = date,
                 Amount = amount,
                 Currency = currency
