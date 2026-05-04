@@ -6,8 +6,8 @@ namespace PersonalFinanceCli.Application.Services;
 
 public sealed class CushionService
 {
-    public const string TransferToCushionCategory="Transfer to cushion";
-    public const string TransferFromIncomeCategory="Transfer from income";
+    public const string TransferToCushionCategory = "Transfer to cushion";
+    public const string TransferFromIncomeCategory = "Transfer from income";
 
     private readonly ICardRepository _cardRepository;
 
@@ -24,8 +24,8 @@ public sealed class CushionService
 
     public Card? FindCushionByContains()
     {
-        var card =_cardRepository.GetAll();
-        return card.FirstOrDefault(cushion => cushion.Name.Contains("cushion",StringComparison.OrdinalIgnoreCase));
+        var card = _cardRepository.GetAll();
+        return card.FirstOrDefault(cushion => cushion.Name.Contains("cushion", StringComparison.OrdinalIgnoreCase));
     }
 
     public Card CreateCushion(Currency currency)
@@ -36,7 +36,7 @@ public sealed class CushionService
         }
         return _cardRepository.Add(new Card
         {
-            Name="Financial cushion",
+            Name = "Financial cushion",
             Currency = currency,
             InitialBalance = 0m,
             IsDefault = false,
@@ -59,9 +59,9 @@ public sealed class CushionService
         {
             if (salary) 
             {
-                return Floor2(incomeAmount*0.20m);
+                return Floor2(incomeAmount * 0.20m);
             }
-            return Floor2(incomeAmount*0.10m);
+            return Floor2(incomeAmount * 0.10m);
         }
     }
 
