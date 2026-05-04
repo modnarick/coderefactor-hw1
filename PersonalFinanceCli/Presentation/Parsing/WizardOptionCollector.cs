@@ -15,11 +15,11 @@ public sealed class WizardOptionCollector
         var index = startIndex;
         while (index < tokens.Count)
         {
-            var option = tokens[i];
+            var option = tokens[index];
             if (option == "--card")
             {
                 index++;
-                cardRaw = index < tokens.Count ? tokens[i] : null;
+                cardRaw = index < tokens.Count ? tokens[index] : null;
                 if (string.IsNullOrWhiteSpace(cardRaw))
                 {
                     return new WizardOptions(null, null, null, "Invalid --card value.");
