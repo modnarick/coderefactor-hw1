@@ -14,7 +14,8 @@ public sealed class AddExpenseHandler
     public AddExpenseHandler(
         ITransactionRepository transactionRepository,
         ICardRepository cardRepository,
-        IClock clock)
+        IClock clock
+        )
     {
         _transactionRepository = transactionRepository;
         _cardRepository = cardRepository;
@@ -63,7 +64,7 @@ public sealed class AddExpenseHandler
             }
         }
 
-        var trx = new Transaction
+        var transaction = new Transaction
         {
             CardId = resolvedCardId,
             Amount = amount,
@@ -73,6 +74,6 @@ public sealed class AddExpenseHandler
             Type = TransactionType.Expense
         };
 
-        return _transactionRepository.Add(trx);
+        return _transactionRepository.Add(transaction);
     }
 }

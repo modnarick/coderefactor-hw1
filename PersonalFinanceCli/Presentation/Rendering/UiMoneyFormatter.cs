@@ -6,7 +6,7 @@ public static class UiMoneyFormatter
     {
         if (amount == Math.Truncate(amount))
         {
-            return amount.ToString("F0");
+        return amount.ToString("F0");
         }
 
         return amount.ToString("F2");
