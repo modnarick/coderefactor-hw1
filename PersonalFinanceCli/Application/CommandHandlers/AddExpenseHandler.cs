@@ -14,7 +14,8 @@ public sealed class AddExpenseHandler
     public AddExpenseHandler(
         ITransactionRepository transactionRepository,
         ICardRepository cardRepository,
-        IClock clock)
+        IClock clock
+        )
     {
         _transactionRepository = transactionRepository;
         _cardRepository = cardRepository;
