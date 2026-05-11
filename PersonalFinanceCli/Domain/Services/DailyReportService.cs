@@ -63,16 +63,6 @@ public sealed class DailyReportService
         }
 
         var limit = _limitRepository.GetByDate(date);
-        var limitPercentByCast = 0;
-        if (limit is { Amount: > 0 })
-        {
-            limitPercentByCast = (int)((expense / limit.Amount) * 100m);
-        }
-
-        if (limitPercentByCast < 0)
-        {
-            limitPercentByCast = 0;
-        }
 
         var balances = new List<CardBalanceLine>();
         foreach (var card in cards)
