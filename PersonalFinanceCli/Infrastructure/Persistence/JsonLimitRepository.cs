@@ -20,26 +20,31 @@ public sealed class JsonLimitRepository : ILimitRepository
 
     public DailyLimit Upsert(DateOnly date, decimal amount, Currency currency)
     {
-        var data = _store.Load();
-        var existing = data.DailyLimits.FirstOrDefault(data => data.Date == date);
-        if (existing is null)
-        {
-            existing = new DailyLimit
-            {
-                Id = data.DailyLimits.Count == 0 ? 1 : data.DailyLimits.Max(data => data.Id) + 1,
-                Date = date,
-                Amount = amount,
-                Currency = currency
-            };
-            data.DailyLimits.Add(existing);
-        }
-        else
-        {
-            existing.Amount = amount;
-            existing.Currency = currency;
-        }
+        DailyLimit? result = null;
 
-        _store.Save(data);
-        return existing;
+        _store.Update(data =>
+        {
+            var existing = data.DailyLimits.FirstOrDefault(d => d.Date == date);
+            if (existing is null)
+            {
+                existing = new DailyLimit
+                {
+                    Id = data.DailyLimits.GetNextId(d => d.Id),
+                    Date = date,
+                    Amount = amount,
+                    Currency = currency
+                };
+                data.DailyLimits.Add(existing);
+            }
+            else
+            {
+                existing.Amount = amount;
+                existing.Currency = currency;
+            }
+
+            result = existing;
+        });
+
+        return result!;
     }
 }

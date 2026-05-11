@@ -19,10 +19,12 @@ public sealed class JsonTransactionRepository : ITransactionRepository
 
     public Transaction Add(Transaction transaction)
     {
-        var data = _store.Load();
-        transaction.Id = data.Transactions.Count == 0 ? 1 : data.Transactions.Max(transaction => transaction.Id) + 1;
-        data.Transactions.Add(transaction);
-        _store.Save(data);
+        _store.Update(data =>
+        {
+            transaction.Id = data.Transactions.GetNextId(t => t.Id);
+            data.Transactions.Add(transaction);
+        });
+
         return transaction;
     }
 }

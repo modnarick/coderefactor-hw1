@@ -20,34 +20,31 @@ public sealed class JsonDataStore
 
     public DataFile Load()
     {
-        if (!File.Exists(_filePath))
+        if (File.Exists(_filePath))
         {
-            var empty = new DataFile();
-            Save(empty);
-            return empty;
+            var json = File.ReadAllText(_filePath);
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                var result = JsonSerializer.Deserialize<DataFile>(json, _options);
+                if (result != null)
+                {
+                    result.Cards ??= new List<Card>();
+                    result.Transactions ??= new List<Transaction>();
+                    result.DailyLimits ??= new List<DailyLimit>();
+
+                    return result;
+                }
+            }
         }
 
-        var json = File.ReadAllText(_filePath);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            var empty = new DataFile();
-            Save(empty);
-            return empty;
-        }
+        return CreateAndSaveEmpty();
+    }
 
-        var result = JsonSerializer.Deserialize<DataFile>(json, _options);
-        if (result == null)
-        {
-            var empty = new DataFile();
-            Save(empty);
-            return empty;
-        }
-
-        result.Cards ??= new List<Card>();
-        result.Transactions ??= new List<Transaction>();
-        result.DailyLimits ??= new List<DailyLimit>();
-
-        return result;
+    private DataFile CreateAndSaveEmpty()
+    {
+        var empty = new DataFile();
+        Save(empty);
+        return empty;
     }
 
     public void Save(DataFile data)
@@ -61,19 +58,21 @@ public sealed class JsonDataStore
         var json = JsonSerializer.Serialize(data, _options);
         File.WriteAllText(_filePath, json);
     }
+
+    public void Update(Action<DataFile> updateAction)
+    {
+        var data = Load();
+        updateAction(data);
+        Save(data);
+    }
 }
 
 public sealed class DataFile
 {
     public List<Card> Cards { get; set; } = new();
-
     public List<Transaction> Transactions { get; set; } = new();
-
     public List<DailyLimit> DailyLimits { get; set; } = new();
-
     public DateOnly? LastCushionDeclinedDate { get; set; }
-
     public bool HasSeenOnboarding { get; set; }
-
     public Guid? DefaultCardId { get; set; }
 }

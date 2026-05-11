@@ -46,30 +46,30 @@ public sealed class JsonCardRepository : ICardRepository
 
     public Card Add(Card card)
     {
-        var data = _store.Load();
-        card.Id = data.Cards.Count == 0 ? 1 : data.Cards.Max(card => card.Id) + 1;
-        if (data.Cards.Count == 0)
+        _store.Update(data =>
         {
-            card.IsDefault = true;
-            data.DefaultCardId = CardIdToGuid(card.Id);
-        }
+            card.Id = data.Cards.GetNextId(c => c.Id);
+            if (data.Cards.Count == 0)
+            {
+                card.IsDefault = true;
+                data.DefaultCardId = CardIdToGuid(card.Id);
+            }
+            data.Cards.Add(card);
+        });
 
-        data.Cards.Add(card);
-        _store.Save(data);
         return card;
     }
 
     public void SetDefault(int cardId)
     {
-        var data = _store.Load();
-        foreach (var card in data.Cards)
+        _store.Update(data =>
         {
-            card.IsDefault = card.Id == cardId;
-        }
-
-        data.DefaultCardId = CardIdToGuid(cardId);
-
-        _store.Save(data);
+            foreach (var card in data.Cards)
+            {
+                card.IsDefault = card.Id == cardId;
+            }
+            data.DefaultCardId = CardIdToGuid(cardId);
+        });
     }
 
     private static Guid CardIdToGuid(int cardId)
