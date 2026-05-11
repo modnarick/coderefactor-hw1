@@ -150,9 +150,7 @@ public sealed class ConsoleUi
         _onboardingChecked = true;
 
         var hasSeen = _onboardingStateRepository.GetHasSeenOnboarding();
-        var cushion = _cushionService.FindCushionByName()
-            ?? _addTransactionHandler.FindCushionCardLoose()
-            ?? _cushionService.FindCushionByContains();
+        var cushion = _cushionService.FindCushionLoose();
 
         if (cushion != null)
         {
@@ -166,7 +164,7 @@ public sealed class ConsoleUi
         {
             return;
         }
-            
+
         var lastDeclined = _onboardingStateRepository.GetLastCushionDeclinedDate();
         if (lastDeclined.HasValue && _clock.Today < lastDeclined.Value.AddDays(14))
         {
@@ -362,9 +360,7 @@ public sealed class ConsoleUi
             return;
         }
 
-        var cushion = _cushionService.FindCushionByName()
-            ?? _addTransactionHandler.FindCushionCardLoose()
-            ?? _cushionService.FindCushionByContains();
+        var cushion = _cushionService.FindCushionLoose();
 
         if (cushion == null)
         {
@@ -450,131 +446,42 @@ public sealed class ConsoleUi
         }
     }
 
-    private bool AskYesNo(string prompt)
-    {
-        while (true)
-        {
-            _console.Write($"{prompt} ");
-            var rawinput = _console.ReadLine();
-            if (rawinput == null)
-            {
-                return false;
-            }
-
-            var value = rawinput.Trim();
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            _console.WriteLine("Error: Please answer y/n.");
-        }
-    }
-
-    private bool AskYesNoDefaultYes(string prompt)
-    {
-        while (true)
-        {
-            _console.Write($"{prompt} ");
-            var rawinput = _console.ReadLine();
-            if (rawinput == null)
-            {
-                return false;
-            }
-
-            var value = rawinput.Trim();
-            if (value.Length == 0)
-            {
-                return true;
-            }
-
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            _console.WriteLine("Error: Please answer y/n.");
-        }
-    }
-
-    private bool AskYesNoDefaultNo(string prompt)
-    {
-        while (true)
-        {
-            _console.Write($"{prompt} ");
-            var rawinput = _console.ReadLine();
-            if (rawinput == null)
-            {
-                return false;
-            }
-
-            var value = rawinput.Trim();
-            if (value.Length == 0)
-            {
-                return false;
-            }
-
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            _console.WriteLine("Error: Please answer y/n.");
-        }
-    }
-
-    private bool AskYesNoWithCancel(string prompt, out bool isCanceled)
+    private bool AskYesNoCore(string prompt, bool? defaultAnswer, bool allowCancel, out bool isCanceled)
     {
         isCanceled = false;
         while (true)
         {
             _console.Write($"{prompt} ");
             var rawinput = _console.ReadLine();
-            if (rawinput == null)
-            {
-                return false;
-            }
+            if (rawinput == null) return false;
 
             var value = rawinput.Trim();
-            if (value.Equals("cancel", StringComparison.OrdinalIgnoreCase))
+
+            if (allowCancel && value.Equals("cancel", StringComparison.OrdinalIgnoreCase))
             {
                 isCanceled = true;
                 return false;
             }
 
-            if (value.Length == 0)
+            if (value.Length == 0 && defaultAnswer.HasValue)
             {
-                return false;
+                return defaultAnswer.Value;
             }
 
             if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
                 return true;
-            }
 
             if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
                 return false;
-            }
 
             _console.WriteLine("Error: Please answer y/n.");
         }
     }
+
+    private bool AskYesNo(string prompt) => AskYesNoCore(prompt, null, false, out _);
+    private bool AskYesNoDefaultYes(string prompt) => AskYesNoCore(prompt, true, false, out _);
+    private bool AskYesNoDefaultNo(string prompt) => AskYesNoCore(prompt, false, false, out _);
+    private bool AskYesNoWithCancel(string prompt, out bool isCanceled) => AskYesNoCore(prompt, null, true, out isCanceled);
 
     private void ExecuteParsedCommand(ParsedCommand command)
     {
@@ -727,7 +634,7 @@ public sealed class ConsoleUi
                 throw new WizardCancelledException();
             }
 
-            if (TryParseFlexibleDecimal(current, out var value))
+            if (CommandParser.TryParseFlexibleDecimal(current, out var value))
             {
                 return value;
             }
@@ -758,7 +665,7 @@ public sealed class ConsoleUi
                 return null;
             }
 
-            if (TryParseFlexibleDecimal(current, out var value))
+            if (CommandParser.TryParseFlexibleDecimal(current, out var value))
             {
                 return value;
             }
@@ -820,18 +727,10 @@ public sealed class ConsoleUi
                 return null;
             }
 
-            if (int.TryParse(current.Trim(), out var parsed))
+            var parsedFromArgs = CommandParser.ResolveCardFromArgs(current.Trim());
+            if (parsedFromArgs.HasValue)
             {
-                return parsed;
-            }
-
-            if (Regex.IsMatch(current, "^[0-9a-fA-F-]{36}$") && Guid.TryParse(current, out var guid))
-            {
-                var tailguid = guid.ToString("N")[20..];
-                if (int.TryParse(tailguid, out var fromGuid))
-                {
-                    return fromGuid;
-                }
+                return parsedFromArgs.Value;
             }
 
             var cards = _cardRepository.GetAll();
@@ -887,16 +786,6 @@ public sealed class ConsoleUi
         }
 
         return answer;
-    }
-
-    private static bool TryParseFlexibleDecimal(string raw, out decimal value)
-    {
-        var normalized = raw.Trim().Replace(',', '.');
-        return decimal.TryParse(
-            normalized,
-            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,
-            out value);
     }
 
     private sealed class WizardCancelledException : Exception;

@@ -274,7 +274,7 @@ public sealed class CommandParser
         return new ReportDayCommand(date);
     }
 
-    private static bool TryParseFlexibleDecimal(string rawstring, out decimal value)
+    public static bool TryParseFlexibleDecimal(string rawstring, out decimal value)
     {
         var normalized = rawstring.Trim().Replace(',', '.');
         return decimal.TryParse(
