@@ -13,54 +13,67 @@ namespace PersonalFinanceCli.Presentation.Rendering;
 public sealed class ConsoleUi
 {
     private readonly CommandParser _parser;
+    private readonly ReportPrinter _reportPrinter;
+    private readonly WizardOptionCollector _wizardOptionCollector;
+
     private readonly AddCardHandler _addCardHandler;
     private readonly SetDefaultCardHandler _setDefaultCardHandler;
     private readonly AddTransactionHandler _addTransactionHandler;
     private readonly AddIncomeHandler _addIncomeHandler;
     private readonly AddExpenseHandler _addExpenseHandler;
     private readonly SetDailyLimitHandler _setDailyLimitHandler;
-    private readonly DailyReportService _dailyReportService;
-    private readonly ReportPrinter _reportPrinter;
+
     private readonly ICardRepository _cardRepository;
     private readonly ILimitRepository _limitRepository;
     private readonly IOnboardingStateRepository _onboardingStateRepository;
     private readonly IClock _clock;
     private readonly IConsole _console;
+
+    private readonly DailyReportService _dailyReportService;
     private readonly CushionService _cushionService;
-    private readonly WizardOptionCollector _wizardOptionCollector;
+
     private bool _onboardingChecked;
 
     public ConsoleUi(
+
         CommandParser parser,
+
         AddCardHandler addCardHandler,
         SetDefaultCardHandler setDefaultCardHandler,
         AddTransactionHandler addTransactionHandler,
         AddIncomeHandler addIncomeHandler,
         AddExpenseHandler addExpenseHandler,
         SetDailyLimitHandler setDailyLimitHandler,
+
         DailyReportService dailyReportService,
         ReportPrinter reportPrinter,
+
         ICardRepository cardRepository,
         ILimitRepository limitRepository,
         IOnboardingStateRepository onboardingStateRepository,
         IClock clock,
         IConsole console,
+
         CushionService cushionService)
     {
         _parser = parser;
+
         _addCardHandler = addCardHandler;
         _setDefaultCardHandler = setDefaultCardHandler;
         _addTransactionHandler = addTransactionHandler;
         _addIncomeHandler = addIncomeHandler;
         _addExpenseHandler = addExpenseHandler;
         _setDailyLimitHandler = setDailyLimitHandler;
+
         _dailyReportService = dailyReportService;
         _reportPrinter = reportPrinter;
+
         _cardRepository = cardRepository;
         _limitRepository = limitRepository;
         _onboardingStateRepository = onboardingStateRepository;
         _clock = clock;
         _console = console;
+
         _cushionService = cushionService;
         _wizardOptionCollector = new WizardOptionCollector();
     }
@@ -137,9 +150,8 @@ public sealed class ConsoleUi
         _onboardingChecked = true;
 
         var hasSeen = _onboardingStateRepository.GetHasSeenOnboarding();
-        var cushion = _cushionService.FindCushionByName()
-            ?? _addTransactionHandler.FindCushionCardLoose()
-            ?? _cushionService.FindCushionByContains();
+        var cushion = _cushionService.FindCushionLoose();
+
         if (cushion != null)
         {
             _onboardingStateRepository.SetLastCushionDeclinedDate(null);
@@ -214,10 +226,10 @@ public sealed class ConsoleUi
     {
         try
         {
-            var name = AskRequiredText(tokens.Count >= 3 ? tokens[2] : null, "Card name?");
+            var cardname = AskRequiredText(tokens.Count >= 3 ? tokens[2] : null, "Card name?");
             var currency = AskCurrency(tokens.Count >= 4 ? tokens[3] : null);
             var initialBalance = AskOptionalDecimal(tokens.Count >= 5 ? tokens[4] : null, "Initial balance? (enter = 0)");
-            ExecuteParsedCommand(new CardAddCommand(name, currency, initialBalance));
+            ExecuteParsedCommand(new CardAddCommand(cardname, currency, initialBalance));
         }
         catch (WizardCancelledException)
         {
@@ -348,9 +360,7 @@ public sealed class ConsoleUi
             return;
         }
 
-        var cushion = _cushionService.FindCushionByName()
-            ?? _addTransactionHandler.FindCushionCardLoose()
-            ?? _cushionService.FindCushionByContains();
+        var cushion = _cushionService.FindCushionLoose();
 
         if (cushion == null)
         {
@@ -393,21 +403,21 @@ public sealed class ConsoleUi
         while (true)
         {
             _console.Write("How much to transfer? (enter = default / percent like 25% or absolute amount) ");
-            var raw = _console.ReadLine();
-            if (raw == null || raw.Equals("cancel", StringComparison.OrdinalIgnoreCase))
+            var rawinput = _console.ReadLine();
+            if (rawinput == null || rawinput.Equals("cancel", StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
 
             decimal amount;
-            if (string.IsNullOrWhiteSpace(raw))
+            if (string.IsNullOrWhiteSpace(rawinput))
             {
                 amount = _cushionService.DefaultTransferAmount(incomeAmount, category);
             }
-            else if (raw.TrimEnd().EndsWith("%", StringComparison.Ordinal))
+            else if (rawinput.TrimEnd().EndsWith("%", StringComparison.Ordinal))
             {
-                var pctRaw = raw.Trim()[..^1];
-                if (!decimal.TryParse(pctRaw, out var percent))
+                var percentRaw = rawinput.Trim()[..^1];
+                if (!decimal.TryParse(percentRaw, out var percent))
                 {
                     _console.WriteLine("Error: Invalid transfer amount.");
                     continue;
@@ -417,7 +427,7 @@ public sealed class ConsoleUi
             }
             else
             {
-                if (!decimal.TryParse(raw.Trim(), out var explicitAmount))
+                if (!decimal.TryParse(rawinput.Trim(), out var explicitAmount))
                 {
                     _console.WriteLine("Error: Invalid transfer amount.");
                     continue;
@@ -436,131 +446,42 @@ public sealed class ConsoleUi
         }
     }
 
-    private bool AskYesNo(string prompt)
+    private bool AskYesNoCore(string prompt, bool? defaultAnswer, bool allowCancel, out bool isCanceled)
     {
+        isCanceled = false;
         while (true)
         {
             _console.Write($"{prompt} ");
-            var raw = _console.ReadLine();
-            if (raw == null)
+            var rawinput = _console.ReadLine();
+            if (rawinput == null) return false;
+
+            var value = rawinput.Trim();
+
+            if (allowCancel && value.Equals("cancel", StringComparison.OrdinalIgnoreCase))
             {
+                isCanceled = true;
                 return false;
             }
 
-            var value = raw.Trim();
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
+            if (value.Length == 0 && defaultAnswer.HasValue)
             {
-                return true;
+                return defaultAnswer.Value;
             }
+
+            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
+                return true;
 
             if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
                 return false;
-            }
 
             _console.WriteLine("Error: Please answer y/n.");
         }
     }
 
-    private bool AskYesNoDefaultYes(string prompt)
-    {
-        while (true)
-        {
-            _console.Write($"{prompt} ");
-            var raw = _console.ReadLine();
-            if (raw == null)
-            {
-                return false;
-            }
-
-            var value = raw.Trim();
-            if (value.Length == 0)
-            {
-                return true;
-            }
-
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            _console.WriteLine("Error: Please answer y/n.");
-        }
-    }
-
-    private bool AskYesNoDefaultNo(string prompt)
-    {
-        while (true)
-        {
-            _console.Write($"{prompt} ");
-            var raw = _console.ReadLine();
-            if (raw == null)
-            {
-                return false;
-            }
-
-            var value = raw.Trim();
-            if (value.Length == 0)
-            {
-                return false;
-            }
-
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            _console.WriteLine("Error: Please answer y/n.");
-        }
-    }
-
-    private bool AskYesNoWithCancel(string prompt, out bool canceled)
-    {
-        canceled = false;
-        while (true)
-        {
-            _console.Write($"{prompt} ");
-            var raw = _console.ReadLine();
-            if (raw == null)
-            {
-                return false;
-            }
-
-            var value = raw.Trim();
-            if (value.Equals("cancel", StringComparison.OrdinalIgnoreCase))
-            {
-                canceled = true;
-                return false;
-            }
-
-            if (value.Length == 0)
-            {
-                return false;
-            }
-
-            if (value.Equals("y", StringComparison.OrdinalIgnoreCase) || value.Equals("yes", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (value.Equals("n", StringComparison.OrdinalIgnoreCase) || value.Equals("no", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            _console.WriteLine("Error: Please answer y/n.");
-        }
-    }
+    private bool AskYesNo(string prompt) => AskYesNoCore(prompt, null, false, out _);
+    private bool AskYesNoDefaultYes(string prompt) => AskYesNoCore(prompt, true, false, out _);
+    private bool AskYesNoDefaultNo(string prompt) => AskYesNoCore(prompt, false, false, out _);
+    private bool AskYesNoWithCancel(string prompt, out bool isCanceled) => AskYesNoCore(prompt, null, true, out isCanceled);
 
     private void ExecuteParsedCommand(ParsedCommand command)
     {
@@ -579,14 +500,24 @@ public sealed class ConsoleUi
                 _setDefaultCardHandler.Handle(setDefault.CardId);
                 stateChanged = true;
                 break;
-            case TransactionAddCommand trx:
-                if (trx.Type == TransactionType.Income)
+            case TransactionAddCommand transaction:
+                if (transaction.Type == TransactionType.Income)
                 {
-                    _addIncomeHandler.Handle(trx.Amount, trx.Category, trx.CardId, trx.Date, trx.Note);
+                    _addIncomeHandler.Handle(
+                        transaction.Amount,
+                        transaction.Category,
+                        transaction.CardId,
+                        transaction.Date,
+                        transaction.Note);
                 }
                 else
                 {
-                    _addExpenseHandler.Handle(trx.Amount, trx.Category, trx.CardId, trx.Date, trx.Note);
+                    _addExpenseHandler.Handle(
+                        transaction.Amount,
+                        transaction.Category,
+                        transaction.CardId,
+                        transaction.Date,
+                        transaction.Note);
                 }
 
                 stateChanged = true;
@@ -599,7 +530,9 @@ public sealed class ConsoleUi
                 ShowLimit();
                 break;
             case ReportDayCommand report:
-                _reportPrinter.PrintDayUsingRepositories(report.Date ?? _clock.Today);
+                var targetDate = report.Date ?? _clock.Today;
+                var generatedReport = _dailyReportService.Generate(targetDate);
+                _reportPrinter.Print(generatedReport);
                 break;
             default:
                 throw new InvalidOperationException("Unknown parsed command.");
@@ -703,7 +636,7 @@ public sealed class ConsoleUi
                 throw new WizardCancelledException();
             }
 
-            if (TryParseFlexibleDecimal(current, out var value))
+            if (CommandParser.TryParseFlexibleDecimal(current, out var value))
             {
                 return value;
             }
@@ -734,7 +667,7 @@ public sealed class ConsoleUi
                 return null;
             }
 
-            if (TryParseFlexibleDecimal(current, out var value))
+            if (CommandParser.TryParseFlexibleDecimal(current, out var value))
             {
                 return value;
             }
@@ -796,18 +729,10 @@ public sealed class ConsoleUi
                 return null;
             }
 
-            if (int.TryParse(current.Trim(), out var parsed))
+            var parsedFromArgs = CommandParser.ResolveCardFromArgs(current.Trim());
+            if (parsedFromArgs.HasValue)
             {
-                return parsed;
-            }
-
-            if (Regex.IsMatch(current, "^[0-9a-fA-F-]{36}$") && Guid.TryParse(current, out var guid))
-            {
-                var tail = guid.ToString("N")[20..];
-                if (int.TryParse(tail, out var fromGuid))
-                {
-                    return fromGuid;
-                }
+                return parsedFromArgs.Value;
             }
 
             var cards = _cardRepository.GetAll();
@@ -863,16 +788,6 @@ public sealed class ConsoleUi
         }
 
         return answer;
-    }
-
-    private static bool TryParseFlexibleDecimal(string raw, out decimal value)
-    {
-        var normalized = raw.Trim().Replace(',', '.');
-        return decimal.TryParse(
-            normalized,
-            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,
-            out value);
     }
 
     private sealed class WizardCancelledException : Exception;

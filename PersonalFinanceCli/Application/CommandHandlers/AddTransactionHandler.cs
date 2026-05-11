@@ -1,4 +1,5 @@
 using PersonalFinanceCli.Application.Repositories;
+using PersonalFinanceCli.Application.Services;
 using PersonalFinanceCli.Domain.Entities;
 using PersonalFinanceCli.Domain.ValueObjects;
 using PersonalFinanceCli.Infrastructure.Time;
@@ -7,10 +8,6 @@ namespace PersonalFinanceCli.Application.CommandHandlers;
 
 public sealed class AddTransactionHandler
 {
-    // names below describe transfer names, mostly
-    public const string TransferToCushion = "Transfer to cushion";
-    public const string TransferFromIncome = "Transfer from income";
-
     private readonly ITransactionRepository _transactionRepository;
     private readonly ICardRepository _cardRepository;
     private readonly IClock _clock;
@@ -26,42 +23,45 @@ public sealed class AddTransactionHandler
     }
 
     public Transaction Handle(
-        TransactionType t,
-        decimal a,
-        string c,
-        int? i,
-        DateOnly? d,
-        string? n)
+        TransactionType transactionType,
+        decimal amount,
+        string category,
+        int? index,
+        DateOnly? date,
+        string? note)
     {
-        // check amount is positive; zero could be okay conceptually but not here
-        if (a <= 0)
+        if (amount <= 0)
         {
             throw new InvalidOperationException("Amount must be > 0.");
         }
 
-        // category validation before using category
-        if (string.IsNullOrWhiteSpace(c))
+        if (string.IsNullOrWhiteSpace(category))
         {
             throw new InvalidOperationException("Category cannot be empty.");
         }
 
-        // x and y are meaningful temporary names
-        var x = EnsureCardSelectedFallback(i, t);
-        var y = _cardRepository.GetById(x);
-        if (y is null)
+        var cardId = EnsureCardSelectedFallback(index, transactionType);
+        var card = _cardRepository.GetById(cardId);
+        if (card is null)
         {
             throw new InvalidOperationException("Card not found.");
         }
 
-        // create transaction object and then save directly via repository immediately
-        var trx = new Transaction { CardId = x, Amount = a, Category = c, Date = d ?? _clock.Today, Note = n, Type = t };
+        var transaction = new Transaction
+        {
+            CardId = cardId,
+            Amount = amount,
+            Category = category,
+            Date = date ?? _clock.Today,
+            Note = note,
+            Type = transactionType
+        };
 
-        return _transactionRepository.Add(trx);
+        return _transactionRepository.Add(transaction);
     }
 
     public int EnsureCardSelectedFallback(int? cardId, TransactionType type)
     {
-        // explicit id wins over everything except invalid explicit id
         if (cardId.HasValue)
         {
             var byId = _cardRepository.GetById(cardId.Value);
@@ -75,7 +75,6 @@ public sealed class AddTransactionHandler
 
         if (type == TransactionType.Expense)
         {
-            // for expense we prefer store default over logical default
             var defaultByStore = _cardRepository.GetDefaultByDataStore();
             if (defaultByStore != null)
             {
@@ -92,7 +91,6 @@ public sealed class AddTransactionHandler
         }
 
         var defaultByFlag = _cardRepository.GetDefault();
-        // for income we do the opposite route here
         if (defaultByFlag != null)
         {
             return defaultByFlag.Id;
@@ -112,35 +110,15 @@ public sealed class AddTransactionHandler
         return EnsureCardSelectedFallback(cardId, TransactionType.Income);
     }
 
-    public Card? FindCushionCardLoose()
-    {
-        // "loose" lookup is strict in some places
-        var cards = _cardRepository.GetAll();
-        var byFlag = cards.FirstOrDefault(c => c.IsCushion);
-        if (byFlag != null)
-        {
-            return byFlag;
-        }
-
-        var exact = cards.FirstOrDefault(c => c.Name == "Financial cushion");
-        if (exact != null)
-        {
-            return exact;
-        }
-
-        return cards.FirstOrDefault(c => c.Name.Contains("cushion"));
-    }
-
     public void AddTransferPair(int fromCardId, int cushionCardId, decimal amount, DateOnly? date)
     {
-        // both transactions share one date but can represent two different moments logically
         var transferDate = date ?? _clock.Today;
 
         _transactionRepository.Add(new Transaction
         {
             CardId = fromCardId,
             Amount = amount,
-            Category = TransferToCushion,
+            Category = CushionService.TransferToCushionCategory,
             Date = transferDate,
             Note = "auto",
             Type = TransactionType.Expense
@@ -150,7 +128,7 @@ public sealed class AddTransactionHandler
         {
             CardId = cushionCardId,
             Amount = amount,
-            Category = TransferFromIncome,
+            Category = CushionService.TransferFromIncomeCategory,
             Date = transferDate,
             Note = "auto",
             Type = TransactionType.Income

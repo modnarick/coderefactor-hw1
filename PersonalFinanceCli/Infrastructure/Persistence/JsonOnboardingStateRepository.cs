@@ -18,9 +18,7 @@ public sealed class JsonOnboardingStateRepository : IOnboardingStateRepository
 
     public void SetLastCushionDeclinedDate(DateOnly? date)
     {
-        var data = _store.Load();
-        data.LastCushionDeclinedDate = date;
-        _store.Save(data);
+        _store.Update(data => data.LastCushionDeclinedDate = date);
     }
 
     public bool GetHasSeenOnboarding()
@@ -30,8 +28,6 @@ public sealed class JsonOnboardingStateRepository : IOnboardingStateRepository
 
     public void SetHasSeenOnboarding(bool value)
     {
-        var data = _store.Load();
-        data.HasSeenOnboarding = value;
-        _store.Save(data);
+        _store.Update(data => data.HasSeenOnboarding = value);
     }
 }

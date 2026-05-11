@@ -12,14 +12,14 @@ public sealed class WizardOptionCollector
         DateOnly? date = null;
         string? note = null;
 
-        var i = startIndex;
-        while (i < tokens.Count)
+        var index = startIndex;
+        while (index < tokens.Count)
         {
-            var option = tokens[i];
+            var option = tokens[index];
             if (option == "--card")
             {
-                i++;
-                cardRaw = i < tokens.Count ? tokens[i] : null;
+                index++;
+                cardRaw = index < tokens.Count ? tokens[index] : null;
                 if (string.IsNullOrWhiteSpace(cardRaw))
                 {
                     return new WizardOptions(null, null, null, "Invalid --card value.");
@@ -27,9 +27,9 @@ public sealed class WizardOptionCollector
             }
             else if (option == "--date")
             {
-                i++;
-                var rawDate = i < tokens.Count ? tokens[i] : null;
-                if (string.IsNullOrWhiteSpace(rawDate) || !StrictDateRegex.IsMatch(rawDate) || !DateOnly.TryParse(rawDate, out var parsedDate))
+                index++;
+                var rawDate = index < tokens.Count ? tokens[index] : null;
+                if (string.IsNullOrWhiteSpace(rawDate)|| !StrictDateRegex.IsMatch(rawDate) || !DateOnly.TryParse(rawDate, out var parsedDate))
                 {
                     return new WizardOptions(null, null, null, "Invalid --date value. Use strict YYYY-MM-DD.");
                 }
@@ -38,13 +38,13 @@ public sealed class WizardOptionCollector
             }
             else if (option == "--note")
             {
-                i++;
-                if (i >= tokens.Count)
+                index++;
+                if (index >= tokens.Count)
                 {
                     return new WizardOptions(null, null, null, "Invalid --note value.");
                 }
 
-                var rawNote = tokens[i];
+                var rawNote = tokens[index];
                 if (!rawNote.Contains(' '))
                 {
                     return new WizardOptions(null, null, null, "Wizard requires quoted note for --note.");
@@ -57,7 +57,7 @@ public sealed class WizardOptionCollector
                 return new WizardOptions(null, null, null, $"Unknown option {option}.");
             }
 
-            i++;
+            index++;
         }
 
         return new WizardOptions(cardRaw, date, note, null);

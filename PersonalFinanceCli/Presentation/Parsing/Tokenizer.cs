@@ -12,34 +12,34 @@ public static class Tokenizer
             return result;
         }
 
-        var sb = new StringBuilder();
+        var stringbuilder = new StringBuilder();
         var inQuotes = false;
 
-        foreach (var ch in commandLine)
+        foreach (var character in commandLine)
         {
-            if (ch == '"')
+            if (character == '"')
             {
                 inQuotes = !inQuotes;
                 continue;
             }
 
-            if (char.IsWhiteSpace(ch) && !inQuotes)
+            if (char.IsWhiteSpace(character) && !inQuotes)
             {
-                if (sb.Length > 0)
+                if (stringbuilder.Length > 0)
                 {
-                    result.Add(sb.ToString());
-                    sb.Clear();
+                    result.Add(stringbuilder.ToString());
+                    stringbuilder.Clear();
                 }
             }
             else
             {
-                sb.Append(ch);
+                stringbuilder.Append(character);
             }
         }
 
-        if (sb.Length > 0)
+        if (stringbuilder.Length > 0)
         {
-            result.Add(sb.ToString());
+            result.Add(stringbuilder.ToString());
         }
 
         return result;
