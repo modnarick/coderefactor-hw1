@@ -16,32 +16,35 @@ public sealed class CushionService
         _cardRepository = cardRepository;
     }
 
-    public Card? FindCushionByName()
+    public Card? FindCushionLoose()
     {
-        var card = _cardRepository.GetAll();
-        return card.FirstOrDefault(cushion => cushion.Name == "Financial cushion");
-    }
+        var cards = _cardRepository.GetAll();
 
-    public Card? FindCushionByContains()
-    {
-        var card = _cardRepository.GetAll();
-        return card.FirstOrDefault(cushion => cushion.Name.Contains("cushion", StringComparison.OrdinalIgnoreCase));
+        var byFlag = cards.FirstOrDefault(c => c.IsCushion);
+        if (byFlag != null) return byFlag;
+
+        var exact = cards.FirstOrDefault(c => c.Name == "Financial cushion");
+        if (exact != null) return exact;
+
+        return cards.FirstOrDefault(c => c.Name.Contains("cushion", StringComparison.OrdinalIgnoreCase));
     }
 
     public Card CreateCushion(Currency currency)
-    {var cushion = FindCushionByName();
+    {
+        var cushion = FindCushionLoose();
         if (cushion != null)
         {
             return cushion;
         }
+
         return _cardRepository.Add(new Card
         {
             Name = "Financial cushion",
             Currency = currency,
             InitialBalance = 0m,
             IsDefault = false,
-            IsCushion = true}
-        );
+            IsCushion = true
+        });
     }
 
     public decimal DefaultTransferAmount(decimal incomeAmount, string category)
@@ -49,15 +52,11 @@ public sealed class CushionService
         var salary = category.Contains("Salary", StringComparison.OrdinalIgnoreCase);
         if (incomeAmount < 10m)
         {
-            if (salary) 
-            {
-                return 1m;
-            }
             return 1m;
         }
         else
         {
-            if (salary) 
+            if (salary)
             {
                 return Floor2(incomeAmount * 0.20m);
             }
